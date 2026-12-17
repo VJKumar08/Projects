@@ -78,7 +78,7 @@ instances = {
   }
 
   private-app = {
-    instance_type       = "t3.medium"
+    instance_type       = "t3.micro"
     subnet_type         = "private"
     associate_public_ip = false
     sg_keys             = ["private-app-sg"]
