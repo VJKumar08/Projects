@@ -1,0 +1,70 @@
+pipeline {
+    agent any
+
+    parameters {
+        choice(
+            name: 'ACTION',
+            choices: ['apply', 'destroy'],
+            description: 'Choose whether to create (apply) or tear down (destroy) infrastructure'
+        )
+    }
+
+    environment {
+        TF_IN_AUTOMATION = 'true'
+        PROJECT_DIR      = 'ec2_sg_vpc_project'
+        TF_VARS          = 'environments/dev.tfvars'
+    }
+
+    stages {
+        stage('Git Clone') {
+            steps {
+                git branch: 'main', url: 'https://github.com/VJKumar08/Projects.git'
+            }
+        }
+
+        stage('Init & Validate') {
+            steps {
+                dir("${env.PROJECT_DIR}") {
+                    sh 'terraform init -input=false'
+                    sh 'terraform validate'
+                }
+            }
+        }
+
+        stage('Plan') {
+            steps {
+                dir("${env.PROJECT_DIR}") {
+                    script {
+                        if (params.ACTION == 'destroy') {
+                            sh "terraform plan -destroy -input=false -var-file='${env.TF_VARS}' -out=tfplan"
+                        } else {
+                            sh "terraform plan -input=false -var-file='${env.TF_VARS}' -out=tfplan"
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Manual Approval') {
+            steps {
+                input message: "Review the plan above. Proceed with ${params.ACTION.toUpperCase()}?", ok: 'Proceed'
+            }
+        }
+
+        stage('Execute') {
+            steps {
+                dir("${env.PROJECT_DIR}") {
+                    sh 'terraform apply -input=false tfplan'
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            dir("${env.PROJECT_DIR}") {
+                sh 'rm -f tfplan'
+            }
+        }
+    }
+}
